@@ -4,6 +4,7 @@ mod catalog;
 mod eval;
 mod judge;
 mod label;
+mod opencode_config;
 mod recommend;
 mod search;
 mod visibility;

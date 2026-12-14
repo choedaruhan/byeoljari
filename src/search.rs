@@ -37,6 +37,7 @@ pub fn default_roots() -> Vec<PathBuf> {
     for ancestor in project_ancestors() {
         push(ancestor.join(".opencode").join("skills"));
     }
+    crate::opencode_config::append_roots(&mut roots, home, &project_ancestors());
     roots
 }
 

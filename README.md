@@ -39,6 +39,16 @@ is not on your `PATH`, install into a directory that is:
 4. `.agents/skills`, from the filesystem root to the current directory
 5. `~/.config/opencode/skills`
 6. `.opencode/skills`, from the filesystem root to the current directory
+7. Local paths in the `skills` setting of `opencode.json` / `opencode.jsonc`:
+   `~/.config/opencode` first, then project files and `.opencode/` files from
+   the filesystem root to the current directory. The retired object form
+   `{"paths": [...]}` is also read.
+
+Config paths may be absolute, start with `~/`, or be relative; relative paths
+resolve against the current directory, not the config file. Non-existent paths
+and `http://`/`https://` entries are ignored. A malformed or unreadable config
+prints one warning on stderr and never fails the command. System configs
+(`/etc/opencode`, macOS `/Library/Application Support/opencode`) are not read.
 
 Later sources win when two sources define the same skill ID. Root-level `*.md`
 files and nested `SKILL.md` files (up to six directories deep) are both valid.
@@ -368,8 +378,9 @@ The original JavaScript implementation is kept under `js/` for reference.
   measure retrieval, not the agent's translation quality.
 - Near-duplicate skills (three TDD variants, four design skills) still cause
   ambiguity; the model's judgment covers most of it.
-- Explicit `skills` arrays in `opencode.json` and HTTP skill catalogs are not
-  discovered automatically. Pass them with `--root` or `BYEOLJARI_SKILLS`.
+- HTTP skill catalogs are not discovered. `http://`/`https://` entries in an
+  OpenCode `skills` config, and the retired `urls` key, are ignored: only local
+  directories are searched and `byeol` never makes network requests.
 - `npx skills check` reports hidden skills as "modified" because the frontmatter
   flag changes the content hash. Updates still work.
 - On Unix, a subcommand whose stdout reader exits early (for example
