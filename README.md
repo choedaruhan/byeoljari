@@ -10,7 +10,8 @@ every installed skill, finds the few that fit a task, and lets the model load
 only those. Turning the host's always-on catalog off is a host setting, not
 this tool's job.
 
-- **99% fewer always-on tokens.** 380 skill descriptions ≈ 40,200 tokens → 6 core skills ≈ 780.
+- **99% fewer always-on tokens.** 3,086 visible skill descriptions (~330k tokens at
+  ~106 tokens each) → 6 core skills ≈ 780.
 - **~20 ms per search.** Native binary, no model, no network.
 - **Load, don't list.** Hidden skills stay installed and loadable by ID.
 - **AI judges.** The router returns up to five candidates; the model picks 0–2.
@@ -289,9 +290,14 @@ low-score (top1 < 5): 2
 Both `find` and `recommend` write `queries.jsonl`, with a `command` field so the
 two paths can be measured separately.
 
-`byeol misses --json` emits the same list for labelling. Labelled misses belong
-in `labels.jsonl` next to the raw logs; a `byeol label` command is not
-implemented yet.
+`byeol misses --json` emits the same list for labelling. Labelled misses go in
+`labels.jsonl` next to the raw logs, written by `byeol label`:
+
+```bash
+byeol label --list                                   # search groups worth judging
+byeol label <event_id> --verdict bad --issue ranking_failure --skills <id>
+byeol label --stats                                  # ready / unlabeled / conflicted
+```
 
 ### Log files
 
@@ -299,7 +305,7 @@ implemented yet.
 |---|---|---|
 | `queries.jsonl` | `find`, `recommend` | command, query, result count, top1, scores |
 | `judge.jsonl` | `recommend --judge` | applied, fallback, contradiction, none, latency, ranking |
-| `labels.jsonl` | (not yet) | human-verified answers for misses |
+| `labels.jsonl` | `label` | human-verified answers for misses |
 
 Statistics are computed from these files, so a changed metric can be recomputed
 over old data. `BYEOLJARI_NO_LOG=1` disables all of them, and `--judge-log <path>`
@@ -340,7 +346,7 @@ Disable them for an A/B run with `BYEOLJARI_NO_ALIASES=1`.
 ## Development
 
 ```bash
-cargo test                                   # 64 tests
+cargo test                                   # 159 tests (155 unit + 4 integration)
 cargo run -- status                          # discovered roots and counts
 cargo run -- find "review jwt" --root ~/.agents/skills
 cargo run -- load security-audit             # full skill body + supporting files
@@ -366,10 +372,11 @@ The original JavaScript implementation is kept under `js/` for reference.
   discovered automatically. Pass them with `--root` or `BYEOLJARI_SKILLS`.
 - `npx skills check` reports hidden skills as "modified" because the frontmatter
   flag changes the content hash. Updates still work.
-- On Unix, piping a command's stdout into a reader that exits early (for example
-  `byeol misses | head`) can panic on `BrokenPipe`. Write to a file or consume the
-  full stream. A dependency-free SIGPIPE fix is deferred (stable `unix_sigpipe` is
-  not available on the current toolchain).
+- On Unix, a subcommand whose stdout reader exits early (for example
+  `byeol misses | head`) exits 0 instead of panicking. The fix silences the
+  `BrokenPipe` panic rather than restoring `SIGPIPE`, so the exit code is 0
+  and not 141. If **stderr** is the closed pipe, a failing command can report 0
+  instead of its error code; that case is still open.
 
 ## Documentation
 
