@@ -5,3 +5,6 @@
 
 .DS_Store
 graphify-out/
+
+# auto-build working state (plan.md, verification-*.md, review-*.md)
+.agent-work/
