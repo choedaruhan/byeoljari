@@ -4,6 +4,7 @@ mod catalog;
 mod eval;
 mod judge;
 mod label;
+mod opencode_config;
 mod recommend;
 mod search;
 mod visibility;
@@ -19,6 +20,44 @@ use serde_json::json;
 use search::{contains_hangul, default_roots, search};
 
 fn main() -> ExitCode {
+    install_broken_pipe_hook();
+    match std::panic::catch_unwind(run) {
+        Ok(code) => code,
+        // A closed downstream pipe (`byeol status | head`) is a normal way for
+        // the consumer to say "enough", not a bug. `panic!` from `println!` on
+        // EPIPE already unwound, so unwinding has run and exiting 0 is safe.
+        Err(payload) if is_broken_pipe(payload.as_ref()) => ExitCode::SUCCESS,
+        Err(_) => ExitCode::from(101), // preserve the default panic exit code
+    }
+}
+
+/// Recognizes the payloads std uses when `println!`/`eprintln!` hit EPIPE.
+///
+/// This matches on std's panic message text because std does not expose a
+/// typed error for print failures. The integration test in
+/// `tests/broken_pipe_cli.rs` fails loudly if std ever rewords it.
+fn is_broken_pipe(payload: &(dyn std::any::Any + Send)) -> bool {
+    let message = payload
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| payload.downcast_ref::<&str>().copied())
+        .unwrap_or("");
+    message.starts_with("failed printing to stdout: Broken pipe")
+        || message.starts_with("failed printing to stderr: Broken pipe")
+}
+
+/// Silences only the broken-pipe panics; every other panic keeps the default hook.
+fn install_broken_pipe_hook() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if is_broken_pipe(info.payload()) {
+            return;
+        }
+        previous(info);
+    }));
+}
+
+fn run() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let command = args.first().map(String::as_str).unwrap_or("help");
     let rest = if args.is_empty() { &[][..] } else { &args[1..] };
@@ -2083,6 +2122,27 @@ fn cmd_sample(args: &[String], n: usize) -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn is_broken_pipe_matches_std_epipe_payloads() {
+        let stdout: Box<dyn std::any::Any + Send> =
+            Box::new("failed printing to stdout: Broken pipe (os error 32)".to_string());
+        let stderr: Box<dyn std::any::Any + Send> =
+            Box::new("failed printing to stderr: Broken pipe (os error 32)".to_string());
+        assert!(is_broken_pipe(stdout.as_ref()));
+        assert!(is_broken_pipe(stderr.as_ref()));
+    }
+
+    #[test]
+    fn is_broken_pipe_ignores_other_panics() {
+        let magic: Box<dyn std::any::Any + Send> = Box::new("real bug");
+        let owned: Box<dyn std::any::Any + Send> = Box::new("real bug".to_string());
+        let unrelated: Box<dyn std::any::Any + Send> =
+            Box::new("failed printing to stdout: Input/output error");
+        assert!(!is_broken_pipe(magic.as_ref()));
+        assert!(!is_broken_pipe(owned.as_ref()));
+        assert!(!is_broken_pipe(unrelated.as_ref()));
+    }
 
     #[test]
     fn root_flags_are_repeatable() {
