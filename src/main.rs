@@ -17,6 +17,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::json;
 
+use opencode_config::ConfigWarning;
 use search::{contains_hangul, default_roots, search};
 
 fn main() -> ExitCode {
@@ -125,7 +126,7 @@ fn value_of<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
         .map(String::as_str)
 }
 
-fn roots_from(args: &[String]) -> Vec<PathBuf> {
+fn roots_from_with_warnings(args: &[String]) -> (Vec<PathBuf>, Vec<ConfigWarning>) {
     let mut roots = Vec::new();
     let mut i = 0;
     while i < args.len() {
@@ -138,10 +139,18 @@ fn roots_from(args: &[String]) -> Vec<PathBuf> {
         i += 1;
     }
     if roots.is_empty() {
-        default_roots()
+        search::default_roots_with_warnings()
     } else {
-        roots
+        (roots, Vec::new())
     }
+}
+
+fn roots_from(args: &[String]) -> Vec<PathBuf> {
+    let (roots, warnings) = roots_from_with_warnings(args);
+    for warning in warnings {
+        eprintln!("{warning}");
+    }
+    roots
 }
 
 fn validate_args(
@@ -610,7 +619,10 @@ fn run_status(args: &[String]) -> ExitCode {
         eprintln!("byeol status: {e}");
         return ExitCode::from(2);
     }
-    let roots = roots_from(args);
+    let (roots, warnings) = roots_from_with_warnings(args);
+    for warning in &warnings {
+        eprintln!("{warning}");
+    }
     if roots.is_empty() {
         eprintln!("byeol status: no skill roots found.");
         return ExitCode::from(1);
@@ -623,7 +635,7 @@ fn run_status(args: &[String]) -> ExitCode {
             .iter()
             .map(|r| (r.path.display().to_string(), r.skills))
             .collect();
-        let payload = status_payload(
+        let mut payload = status_payload(
             s.total,
             s.definitions,
             s.self_hidden,
@@ -632,6 +644,14 @@ fn run_status(args: &[String]) -> ExitCode {
             &roots,
             &s.duplicates,
         );
+        if !warnings.is_empty() {
+            payload["warnings"] = json!(
+                warnings
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+            );
+        }
         println!("{}", serde_json::to_string_pretty(&payload).unwrap());
         return ExitCode::SUCCESS;
     }

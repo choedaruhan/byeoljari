@@ -125,6 +125,7 @@ fn ac1_project_config_jsonc_contributes_a_root_skill() {
     assert_eq!(status.status.code(), Some(0), "{}", stderr_text(&status));
     let payload = stdout_json(&status);
     assert_eq!(payload["skills"], 1);
+    assert!(payload.get("warnings").is_none(), "{payload}");
     let team = display(&fx.path("project/team-skills"));
     assert!(status_roots(&status).contains(&team), "{payload}");
 
@@ -238,6 +239,13 @@ fn ac4_broken_config_warns_once_and_never_fails_the_command() {
     let stderr = stderr_text(&status);
     assert!(stderr.contains("ignoring skill config"), "{stderr}");
     assert_eq!(stderr.matches(&display(&config)).count(), 1, "{stderr}");
+    let warnings = payload["warnings"].as_array().expect("warnings array");
+    assert_eq!(warnings.len(), 1, "{payload}");
+    let warning = warnings[0].as_str().expect("warning string");
+    assert!(warning.contains("byeol: ignoring skill config"), "{warning}");
+    assert!(warning.contains(&display(&config)), "{warning}");
+    assert_eq!(warning, stderr.trim_end());
+    assert_eq!(payload["skills"], 1, "{payload}");
     assert!(
         !status_roots(&status).contains(&display(&fx.path("project/team-skills"))),
         "{payload}"
@@ -245,8 +253,14 @@ fn ac4_broken_config_warns_once_and_never_fails_the_command() {
 
     let find = fx.run("project", &["find", "x", "--json"], &[]);
     assert_eq!(find.status.code(), Some(0), "{}", stderr_text(&find));
-    let _ = stdout_json(&find);
-    assert!(stderr_text(&find).contains("ignoring skill config"));
+    let find_payload = stdout_json(&find);
+    assert!(find_payload.get("warnings").is_none(), "{find_payload}");
+    let find_stderr = stderr_text(&find);
+    assert_eq!(
+        find_stderr.matches("ignoring skill config").count(),
+        1,
+        "{find_stderr}"
+    );
 }
 
 #[test]

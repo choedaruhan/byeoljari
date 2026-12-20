@@ -8,13 +8,31 @@
 //!
 //! Config discovery follows OpenCode: the global config, then project configs
 //! from the filesystem root to the current directory (direct files first, then
-//! files inside `.opencode/`). A malformed or unreadable file produces one
-//! stderr warning and is skipped; it never fails the command.
+//! files inside `.opencode/`). A malformed or unreadable file is skipped and
+//! reported through the caller-provided sink; the default `append_roots` wrapper
+//! prints it as one stderr warning, and it never fails the command.
 
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use serde_json::Value;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfigWarning {
+    pub file: PathBuf,
+    pub reason: String,
+}
+
+impl std::fmt::Display for ConfigWarning {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "byeol: ignoring skill config {}: {}",
+            self.file.display(),
+            self.reason
+        )
+    }
+}
 
 /// Appends config-declared skill roots to `roots`.
 ///
@@ -23,7 +41,20 @@ use serde_json::Value;
 /// entry is only added when it resolves to an existing directory that is not the
 /// same directory as one already present, so existing roots keep their position
 /// and display path.
+// Kept stderr-default wrapper per the approved plan; no in-repo caller remains.
+#[allow(dead_code)]
 pub fn append_roots(roots: &mut Vec<PathBuf>, home: &Path, ancestors: &[PathBuf]) {
+    append_roots_with(roots, home, ancestors, &mut |w| eprintln!("{w}"));
+}
+
+/// Like [`append_roots`], but reports each unreadable or malformed config to
+/// `warn` instead of printing to stderr.
+pub fn append_roots_with(
+    roots: &mut Vec<PathBuf>,
+    home: &Path,
+    ancestors: &[PathBuf],
+    warn: &mut dyn FnMut(ConfigWarning),
+) {
     // The last ancestor *is* the cwd, so the caller's view of it is used instead
     // of asking the process again.
     let cwd = ancestors.last().cloned().unwrap_or_default();
@@ -31,14 +62,20 @@ pub fn append_roots(roots: &mut Vec<PathBuf>, home: &Path, ancestors: &[PathBuf]
         let text = match fs::read_to_string(&file) {
             Ok(text) => text,
             Err(e) => {
-                warn(&file, &e.to_string());
+                warn(ConfigWarning {
+                    file,
+                    reason: e.to_string(),
+                });
                 continue;
             }
         };
         let value = match parse_jsonc(&text) {
             Ok(value) => value,
             Err(e) => {
-                warn(&file, &e.to_string());
+                warn(ConfigWarning {
+                    file,
+                    reason: e.to_string(),
+                });
                 continue;
             }
         };
@@ -59,10 +96,6 @@ pub fn append_roots(roots: &mut Vec<PathBuf>, home: &Path, ancestors: &[PathBuf]
             roots.push(candidate);
         }
     }
-}
-
-fn warn(file: &Path, reason: &str) {
-    eprintln!("byeol: ignoring skill config {}: {reason}", file.display());
 }
 
 /// Config files in OpenCode priority order, low to high.
@@ -362,5 +395,86 @@ mod tests {
             resolve("/opt/skills/../skills", home, cwd),
             PathBuf::from("/opt/skills")
         );
+    }
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let n = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "byeoljari-config-{tag}-{}-{n}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn malformed_and_unreadable_configs_warn_through_injected_sink() {
+        let root = temp_dir("warn");
+        let home = root.join("home");
+        let project = root.join("project");
+        let global = home.join(".config").join("opencode").join("opencode.json");
+        let malformed = project.join("opencode.jsonc");
+        fs::create_dir_all(global.parent().unwrap()).unwrap();
+        fs::create_dir_all(project.join("team-skills")).unwrap();
+        // Invalid UTF-8 makes `read_to_string` fail (unreadable config).
+        fs::write(&global, [0xff, 0xfe, 0x00]).unwrap();
+        fs::write(
+            &malformed,
+            r#"{"skills": ["./team-skills", /* never closed"#,
+        )
+        .unwrap();
+
+        let mut roots = Vec::new();
+        let mut warnings = Vec::new();
+        append_roots_with(
+            &mut roots,
+            &home,
+            std::slice::from_ref(&project),
+            &mut |w| warnings.push(w),
+        );
+
+        assert_eq!(warnings.len(), 2);
+        assert_eq!(warnings[0].file, global);
+        assert_eq!(warnings[1].file, malformed);
+        for warning in &warnings {
+            assert!(!warning.reason.is_empty(), "{warning:?}");
+            let prefix = format!(
+                "byeol: ignoring skill config {}: ",
+                warning.file.display()
+            );
+            assert!(warning.to_string().starts_with(&prefix), "{warning}");
+        }
+        assert!(roots.is_empty(), "{roots:?}");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn valid_config_adds_roots_without_warnings() {
+        let root = temp_dir("valid");
+        let home = root.join("home");
+        let project = root.join("project");
+        let team_skills = project.join("team-skills");
+        fs::create_dir_all(&team_skills).unwrap();
+        fs::write(
+            project.join("opencode.jsonc"),
+            r#"{"skills": ["./team-skills"]}"#,
+        )
+        .unwrap();
+
+        let mut roots = Vec::new();
+        let mut warnings = Vec::new();
+        append_roots_with(
+            &mut roots,
+            &home,
+            std::slice::from_ref(&project),
+            &mut |w| warnings.push(w),
+        );
+
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert_eq!(roots, vec![team_skills]);
+        fs::remove_dir_all(root).unwrap();
     }
 }
