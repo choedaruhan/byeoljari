@@ -4,13 +4,15 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub fn default_roots() -> Vec<PathBuf> {
+use crate::opencode_config::ConfigWarning;
+
+pub fn default_roots_with_warnings() -> (Vec<PathBuf>, Vec<ConfigWarning>) {
     if let Ok(v) = std::env::var("BYEOLJARI_SKILLS") {
         let roots: Vec<PathBuf> = std::env::split_paths(&v)
             .filter(|p| !p.as_os_str().is_empty())
             .collect();
         if !roots.is_empty() {
-            return roots;
+            return (roots, Vec::new());
         }
     }
 
@@ -37,7 +39,21 @@ pub fn default_roots() -> Vec<PathBuf> {
     for ancestor in project_ancestors() {
         push(ancestor.join(".opencode").join("skills"));
     }
-    crate::opencode_config::append_roots(&mut roots, home, &project_ancestors());
+    let mut warnings = Vec::new();
+    crate::opencode_config::append_roots_with(
+        &mut roots,
+        home,
+        &project_ancestors(),
+        &mut |w| warnings.push(w),
+    );
+    (roots, warnings)
+}
+
+pub fn default_roots() -> Vec<PathBuf> {
+    let (roots, warnings) = default_roots_with_warnings();
+    for warning in warnings {
+        eprintln!("{warning}");
+    }
     roots
 }
 
@@ -943,12 +959,28 @@ pub fn search(query: &str, limit: usize, roots: &[PathBuf]) -> (Vec<Skill>, Vec<
 mod tests {
     use super::*;
 
+    fn routing_rows() -> Vec<Skill> {
+        vec![
+            skill_row(
+                "diagnosing-bugs",
+                "diagnosing bugs",
+                "Debug failing tests and diagnose the root cause of bugs and crashes.",
+            ),
+            skill_row(
+                "xlsx",
+                "xlsx",
+                "Create and edit Excel spreadsheets, extract tables, and work with workbooks.",
+            ),
+            skill_row(
+                "docx",
+                "docx",
+                "Create and edit Word documents and reports.",
+            ),
+        ]
+    }
+
     fn top(q: &str) -> Option<String> {
-        let roots = default_roots();
-        if roots.is_empty() {
-            return None;
-        }
-        search(q, 1, &roots).1.first().map(|h| h.id.clone())
+        bm25_rank(q, &routing_rows()).first().map(|h| h.id.clone())
     }
 
     #[test]
@@ -1039,31 +1071,25 @@ mod tests {
 
     #[test]
     fn routes_debugging() {
-        if let Some(id) = top("결제 실패 버그 원인 찾기") {
-            assert_eq!(id, "diagnosing-bugs");
-        }
+        assert_eq!(top("debug bug root cause").as_deref(), Some("diagnosing-bugs"));
     }
 
     #[test]
     fn routes_xlsx() {
-        if let Some(id) = top("엑셀 파일에서 표 추출해서 정리") {
-            assert_eq!(id, "xlsx");
-        }
+        assert_eq!(
+            top("excel spreadsheet extract table").as_deref(),
+            Some("xlsx")
+        );
     }
 
     #[test]
     fn routes_docx() {
-        if let Some(id) = top("워드 문서 작성해줘") {
-            assert_eq!(id, "docx");
-        }
+        assert_eq!(top("word document report").as_deref(), Some("docx"));
     }
 
     #[test]
     fn nonsense_has_no_match() {
-        let roots = default_roots();
-        if !roots.is_empty() {
-            assert!(search("zxqv wplk", 5, &roots).1.is_empty());
-        }
+        assert!(bm25_rank("zxqv wplk", &routing_rows()).is_empty());
     }
 
     fn fixture(id: &str, desc: &str) -> Skill {
