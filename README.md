@@ -10,7 +10,7 @@ every installed skill, finds the few that fit a task, and lets the model load
 only those. Turning the host's always-on catalog off is a host setting, not
 this tool's job.
 
-- **99% fewer always-on tokens.** 3,086 visible skill descriptions (~330k tokens at
+- **99% fewer always-on tokens.** 3,087 visible skill descriptions (~330k tokens at
   ~106 tokens each) → 6 core skills ≈ 780.
 - **~20 ms per search.** Native binary, no model, no network.
 - **Load, don't list.** Hidden skills stay installed and loadable by ID.
@@ -102,6 +102,8 @@ user task
   → byeol find scores every effective skill
        tokenize (English stems, plurals, alnum splits)
        abbreviations (ppt → pptx, ui → design)
+       query-side synonyms from aliases/synonyms.json
+         (equivalent/variant groups, 0.55 budget per unit, one hop)
        IDF + id/name/alias/description weights + length normalization
        coverage by query word (all words count)
        generic marketing terms score zero, phrase bonuses
@@ -111,11 +113,15 @@ user task
 
 | Module | Role |
 | --- | --- |
-| `src/search.rs` | root discovery, tokenizer, IDF scoring, ranking |
+| `src/search.rs` | root discovery, tokenizer, query planning, synonym expansion, IDF scoring, ranking |
+| `src/opencode_config.rs` | OpenCode `opencode.json(c)` skill root discovery and config warnings |
 | `src/visibility.rs` | catalog status: roots, self-hidden counts, duplicates |
+| `src/catalog.rs` | visible catalog count and FNV-1a catalog hash |
 | `src/recommend.rs` | `recommend` JSON: candidates, gaps, ambiguity |
-| `src/eval.rs` | precision@1 / recall@3 / recall@5 |
-| `src/main.rs` | CLI |
+| `src/judge.rs` | optional external judge: JSON stdin/stdout, BM25 fallback |
+| `src/eval.rs` | p@1 / r@3 / r@5 / MRR / nDCG@5 and reproducible reports |
+| `src/label.rs` | real-traffic labeling, grouping, and eval export |
+| `src/main.rs` | CLI dispatch and command handlers |
 
 ## Turning the catalog off
 
@@ -222,6 +228,11 @@ Small samples: read this as "Jev is not worse and is faster", not as a ranking.
 | held-out English, 30 | 100% | 100% | 100% |
 
 Measured at v0.3.2 on the maintainer's 380-skill library.
+
+Current catalog baseline (2026-12-21, 3,134 skills, catalog hash
+`bb4383e82a40bb87`): `real-en-40` P@1 45.0%, R@3 65.0%, R@5 80.0%, MRR
+0.579583, nDCG@5 0.548824. Catalog size and hidden skills change these absolute
+numbers; compare runs only with the same catalog hash.
 
 End-to-end selection below was measured at v0.1.1; the v0.2.0 search changes
 have not been re-judged.
@@ -353,10 +364,32 @@ weight between the name and the description.
 
 Disable them for an A/B run with `BYEOLJARI_NO_ALIASES=1`.
 
+### Query-side synonyms (v5 lexical normalization)
+
+`aliases/synonyms.json` is a typed query-side lexicon, embedded in the binary
+with `include_str!`. It is separate from `aliases/default.json`: default aliases
+are indexed per skill, while synonyms expand query units before scoring.
+
+- 17 groups: 5 active (1 `equivalent`: categorize/categorise/classify/label;
+  4 `variant`: color/colour, authentication/auth, accessibility/a11y,
+  automate/automated/automation) and 12 inactive `related` groups.
+- Only `equivalent` and `variant` are active. `variant` covers spelling
+  variants, abbreviations, and same-root derivational/POS forms
+  (`automate/automated/automation` only). `automatic`/`automatically` and
+  semantic relatedness such as `automation ↔ workflow` are excluded.
+- Expansion is one hop from pre-expansion unit snapshots, longest span wins and
+  spans do not overlap, groups are capped at 4 members and terms at 4 words, and
+  each unit splits a 0.55 weight budget across its newly added tokens.
+- Limits are tracked explicitly: `automate` expansion affects 175
+  automation-related catalog skills (set count, not per-skill score deltas),
+  `fresh3-en` carries a small inherited
+  regression, and unrelated automation skills can enter the top 5 for browser
+  automation queries (see Limitations).
+
 ## Development
 
 ```bash
-cargo test                                   # 159 tests (155 unit + 4 integration)
+cargo test                                   # 202 tests (184 unit + 18 integration)
 cargo run -- status                          # discovered roots and counts
 cargo run -- find "review jwt" --root ~/.agents/skills
 cargo run -- load security-audit             # full skill body + supporting files
@@ -367,6 +400,9 @@ cargo run -- eval --set val-en               # sealed half
 cargo run -- eval --set fresh-en             # fresh blind set (new phrasings)
 cargo run -- eval --set fresh2-en            # capability labels
 cargo run -- eval --set fresh2-plain         # same cases without labels
+cargo run -- eval --set real-en-40           # historical baseline set
+cargo run -- eval --file eval/live-2026-12-10.json   # external candidate set
+cargo run -- eval --set dev-en --save /tmp/byeol-report.json  # reproducible report
 cargo install --path . --root ~/.local       # install the local build
 ```
 
@@ -378,6 +414,14 @@ The original JavaScript implementation is kept under `js/` for reference.
   measure retrieval, not the agent's translation quality.
 - Near-duplicate skills (three TDD variants, four design skills) still cause
   ambiguity; the model's judgment covers most of it.
+- Query-side synonym expansion is deliberately narrow. Only the 5 approved
+  active groups expand; the 12 `related` groups stay inactive. The inherited
+  `fresh3-en` auth query regression (R@5 14→13, MRR −0.010, nDCG@5 −0.011860)
+  remains, and `log into website verify browser automation` now places two
+  unrelated automation skills in the top 5 (metrics unchanged because the
+  expected skill stays top 1). `scrape product prices daily automation` top 5
+  is unchanged. Both items are monitored and require separate approval to
+  change.
 - HTTP skill catalogs are not discovered. `http://`/`https://` entries in an
   OpenCode `skills` config, and the retired `urls` key, are ignored: only local
   directories are searched and `byeol` never makes network requests.

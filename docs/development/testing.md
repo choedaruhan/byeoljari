@@ -2,7 +2,7 @@
 title: Testing and Evaluation
 type: guide
 status: approved
-updated: 2026-12-10
+updated: 2026-12-21
 ---
 
 # Testing and Evaluation
@@ -13,17 +13,34 @@ updated: 2026-12-10
 cargo test
 ```
 
-Tests cover search tokenization and ranking, catalog status, CLI
-argument validation and eval loading.
+`cargo test` runs **202 tests**: 184 unit tests across the 9 `src/` modules plus
+18 integration tests in `tests/` (`broken_pipe_cli.rs` 3,
+`opencode_config_cli.rs` 14, `save_report_cli.rs` 1). Tests cover search
+tokenization, v5 query-side synonym expansion and ranking, OpenCode config
+parsing and warnings, broken-pipe handling, catalog status, CLI argument
+validation, eval loading, and report saving.
 
 ## Eval Sets
 
-| Set | Purpose |
-|---|---|
-| `dev-en` / `val-en` | Tuning half / sealed half |
-| `heldout-en` | English held-out (100) |
-| `heldout-en-30` | Smaller held-out slice |
-| `fresh-en`, `fresh2-*`, `fresh3-*` | Blind phrasings and label A/B |
+The embedded suite has 10 sets and 400 cases. `eval/manifest.json` also records
+one external candidate set (`live-2026-12-10`), run with `--file`.
+
+| Set | Cases | Manifest status | Purpose |
+|---|---:|---|---|
+| `dev-en` | 50 | working | Tuning half (default `--set`) |
+| `val-en` | 50 | working | Sealed half |
+| `heldout-en` | 100 | historical, frozen | Hard guardrail |
+| `heldout-en-30` | 30 | historical, frozen | Hard guardrail |
+| `real-en-40` | 40 | historical, frozen | Real-query baseline (from a 380-skill catalog) |
+| `fresh-en` | 50 | working | Blind phrasings |
+| `fresh2-en` / `fresh2-plain` | 20 each | working | Capability label A/B |
+| `fresh3-en` / `fresh3-plain` | 20 each | working | Blind label A/B |
+
+The v5 integration verification also used a local, non-embedded 32-case Working
+harness (`~/.agents/skills/auto-build/references/eval-cases.jsonl`); its
+control/treatment numbers are in the
+[architecture overview §7](../architecture/overview.md) current-measurement
+section.
 
 Korean and negative sets live in `eval/archive/`; the engine rejects non-English
 queries, so they are no longer part of the suite.
@@ -51,7 +68,7 @@ A report contains `tool.version`, `evaluated_at`, `catalog {skill_count,total,hi
 records the catalog hash, so two reports are comparable only when their hashes match
 **and** no hidden skill changed. The catalog hash covers the visible catalog only;
 hidden skills still affect BM25 `df`/IDF and are not captured, so a separate
-`scoring_hash` is tracked for 0.7.2. `byeol status --json` exposes the current hash. A hash
+`scoring_hash` is planned/deferred for 0.7.2. `byeol status --json` exposes the current hash. A hash
 mismatch means the catalog changed, not that the query set is wrong.
 
 `eval/manifest.json` classifies each set:
@@ -112,14 +129,23 @@ cargo run -- stats --json
 `stats` reports query counts, the zero-result rate, average top1 score, top
 picks, and `loads` (how many skills were opened).
 
-Current baseline (2026-12-10, 3,132 skills):
+Current baseline (2026-12-21, 3,134 skills, catalog hash `bb4383e82a40bb87`,
+v5-integrated treatment):
 
 | Set | p@1 | r@3 | r@5 |
 |---|---:|---:|---:|
-| `real-en-40` | 47.5% | 67.5% | 82.5% |
-| `heldout-en-30` | 80.0% | — | 96.7% |
-| `fresh3-en` | 40.0% | — | 70.0% |
-| `dev-en` | 74.0% | — | 94.0% |
+| `real-en-40` | 45.0% | 65.0% | 80.0% |
+| `heldout-en` | 76.0% | 88.0% | 93.0% |
+| `heldout-en-30` | 76.7% | 90.0% | 96.7% |
+| `fresh3-en` | 40.0% | 55.0% | 65.0% |
+| `dev-en` | 76.0% | 90.0% | 96.0% |
+
+`real-en-40` MRR is 0.579583 and nDCG@5 is 0.548824. The debt-only control (same
+catalog) had `heldout-en` 75.0/87.0/92.0 and `dev-en` 74.0/88.0/94.0, and
+`fresh3-en` R@5 70.0% vs the treatment's 65.0% — a known inherited regression
+from v4/v5 (see the architecture overview's current limits). The 2026-12-10
+v0.7.1 report at 3,132 skills (hash `0f826142da826a73`) is historical and not
+directly comparable.
 
 The 2026-12-08 baseline measured `real-en-40` at 72.5 / 95.0 / 97.5 on a
 **380-skill** catalog. Do not compare numbers across catalog sizes; record the
