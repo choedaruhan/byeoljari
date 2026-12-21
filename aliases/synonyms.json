@@ -1,0 +1,21 @@
+{
+  "groups": [
+    {"relation": "equivalent", "members": ["categorize", "categorise", "classify", "label"]},
+    {"relation": "variant", "members": ["color", "colour"]},
+    {"relation": "variant", "members": ["authentication", "auth"]},
+    {"relation": "variant", "members": ["accessibility", "a11y"]},
+    {"relation": "variant", "members": ["automate", "automated", "automation"]},
+    {"relation": "related", "members": ["flaky", "intermittent", "sporadic", "unstable"]},
+    {"relation": "related", "members": ["create", "write", "author", "draft"]},
+    {"relation": "related", "members": ["check", "verify", "validate", "confirm"]},
+    {"relation": "related", "members": ["review", "audit", "inspect", "examine"]},
+    {"relation": "related", "members": ["fix", "repair", "resolve", "remediate"]},
+    {"relation": "related", "members": ["error", "failure", "fault", "bug"]},
+    {"relation": "related", "members": ["debug", "diagnose", "troubleshoot"]},
+    {"relation": "related", "members": ["authentication", "identity verification"]},
+    {"relation": "related", "members": ["citation", "cite", "bibliography"]},
+    {"relation": "related", "members": ["dark mode", "night mode"]},
+    {"relation": "related", "members": ["animation", "motion", "transition"]},
+    {"relation": "related", "members": ["typography", "font", "typeface"]}
+  ]
+}
