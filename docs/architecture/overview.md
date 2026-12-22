@@ -2,7 +2,7 @@
 title: Architecture Overview
 type: architecture
 status: approved
-updated: 2026-12-14
+updated: 2026-12-22
 ---
 
 # 아키텍처 (As-Is)
@@ -301,7 +301,8 @@ alias는 `aliases/default.json`(바이너리에 `include_str!`)에 사용자 파
 
 - [Roadmap](../project/roadmap.md)
 - [Rules](../rules.md)
-- ADR: [Rust core](./decisions/0001-rust-core.md), [local-first M0](./decisions/0002-local-first-m0.md), [recommend-only](./decisions/0003-recommend-only.md), [kind vs transport](./decisions/0004-kind-vs-transport.md)
+- ADR: [Rust core](./decisions/0001-rust-core.md), [local-first M0](./decisions/0002-local-first-m0.md), [recommend-only](./decisions/0003-recommend-only.md), [kind vs transport](./decisions/0004-kind-vs-transport.md), [agent-independent core](./decisions/0005-agent-independent-core.md)
 - 벤치마크: [retrieval (2026-12-09)](../benchmarks/2026-12-09-retrieval.md), [first live labels (2026-12-10)](../benchmarks/2026-12-10-live-labels.md)
 - [M0 plan](../plans/m0-invisible-router/README.md)
 - [Universal Skill Engine](../design/universal-skill-engine.md)
+- [Discovery Architecture v1](../design/discovery-architecture.md)
