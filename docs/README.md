@@ -2,7 +2,7 @@
 title: Documentation
 type: overview
 status: approved
-updated: 2026-12-10
+updated: 2026-12-22
 ---
 
 # byeoljari Documentation
@@ -39,6 +39,7 @@ this page is the documentation map.
 - [ADR-0002: Local-first M0](architecture/decisions/0002-local-first-m0.md)
 - [ADR-0003: Recommend metadata, do not auto-load](architecture/decisions/0003-recommend-only.md)
 - [ADR-0004: Separate kind from transport](architecture/decisions/0004-kind-vs-transport.md)
+- [ADR-0005: Agent-independent core, host adapters at the edge](architecture/decisions/0005-agent-independent-core.md)
 
 ## Development
 
@@ -65,6 +66,8 @@ this page is the documentation map.
 
 - [Universal Skill Engine](design/universal-skill-engine.md) — north-star design.
   Proposed, not implemented.
+- [Discovery Architecture v1](design/discovery-architecture.md) — category,
+  capability, and discovery contract. Proposed, not implemented.
 
 ## Rules
 

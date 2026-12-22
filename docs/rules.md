@@ -2,7 +2,7 @@
 title: Rules
 type: reference
 status: approved
-updated: 2026-12-08
+updated: 2026-12-22
 ---
 
 # 규칙과 결정
@@ -31,12 +31,12 @@ updated: 2026-12-08
 ## 2. 기술 규칙
 
 1. **Rust core.** 검색·랭킹·CLI는 Rust. 호스트별 어댑터는 이 저장소에 두지 않는다.
-   - 호스트 연결은 CLI를 호출하는 한 줄 지시문으로 끝낸다.
+   - 호스트 연결은 CLI를 호출하는 얇은 연결로 끝낸다: 한 줄 지시문(`instructions-only`) 또는, 호스트의 기본 카탈로그 동작을 대체·병행할 때만 preflight·fallback을 담당하는 최소 어댑터(`replace`/`parallel`).
    - TypeScript 런타임을 새로 만들지 않는다.
 2. **의존성 최소화.** 새 런타임 의존성은 결정 로그에 이유를 남기고 추가한다. 현재 `serde`, `serde_json`만.
 3. **테스트.** `cargo test`는 항상 green. 동작 변경은 테스트를 동반한다.
 4. **clippy.** 수정한 파일에서 새 경고를 추가하지 않는다. 기존 16건은 별도 정리 과제다.
-5. **JSON additive.** `find`/`stats`/`eval`의 JSON 필드는 추가만 한다. 기존 소비자를 깨지 않는다.
+5. **JSON additive.** `find`/`recommend`/`status`/`stats`/`eval`과 protocol 응답의 JSON 필드는 추가만 한다. 기존 소비자를 깨지 않는다.
 6. **로그는 로컬만.** `BYEOLJARI_NO_LOG=1`은 query/load 로그를 모두 억제한다.
 7. **질의 원문은 로컬 `queries.jsonl`에만.** 네트워크로 나가지 않는다.
 8. **스킬 파일을 수정하지 않는다.** 카탈로그 노출은 호스트 설정이 소유한다. byeoljari는 읽기만 한다.
@@ -79,6 +79,7 @@ the plan or commit that carries them.
 - [ADR-0002: Local-first M0, remote as background sync](./architecture/decisions/0002-local-first-m0.md)
 - [ADR-0003: Recommend metadata, do not auto-load](./architecture/decisions/0003-recommend-only.md)
 - [ADR-0004: Separate capability kind from transport](./architecture/decisions/0004-kind-vs-transport.md)
+- [ADR-0005: Agent-independent core, host adapters at the edge](./architecture/decisions/0005-agent-independent-core.md)
 
 ## 7. 금지 목록 (Anti-goals)
 

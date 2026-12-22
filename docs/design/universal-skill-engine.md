@@ -2,7 +2,7 @@
 title: Universal Skill Engine
 type: design
 status: draft
-updated: 2026-12-08
+updated: 2026-12-22
 ---
 
 # Universal Skill Engine (USE) — 설계 비전
@@ -110,6 +110,10 @@ User prompt
 ```
 
 `kind`/`transport`는 M0에서 `skill`/`local`만 채운다. 나머지는 M6.
+
+> v1([Discovery Architecture v1](./discovery-architecture.md))은 도메인 영역을 `category`로,
+> Skill이 수행하는 행동을 폐쇄 `capabilities` 어휘로 분리한다. 위 manifest의 `capabilities`
+> 예시는 북극성 수준의 자유 형식이며, v1 manifest 매핑은 구현 단계에서 정의한다.
 
 ## 6. Agent Support Matrix
 
