@@ -109,14 +109,15 @@ Skill별 메타데이터는 새 `list`/`inspect` 표면과 Protocol 응답(`§4`
 같은 입력이면 항상 같은 결과를 낸다(deterministic, offline, 모델 호출 없음).
 우선순위는 **전체 순서(total order)**다:
 
-1. **author**: Skill frontmatter의 `metadata.category` (또는 `category`)
-2. **override**: 사용자 `overrides.json`의 명시적 지정
+1. **override**: 사용자 `overrides.json`의 명시적 지정
+2. **author**: Skill frontmatter의 `metadata.category` (또는 `category`)
 3. **path**: 구조화된 루트(categorized layout)의 첫 경로 세그먼트
 4. **rule**: 결정론적 자동 분류 규칙
 5. **unclassified**
 
-- 이 순서에서 author가 override보다 우선한다. 즉 저자가 명시한 category는 사용자
-  override로 바뀌지 않는다. override는 저자가 category를 지정하지 않은 Skill에 적용된다.
+- 사용자가 직접 지정한 `override`가 항상 최우선이다. Skill 작성자(자동 제공자 포함)의
+  `metadata.category`는 사용자 override가 없을 때의 기본값이며, 사용자 카탈로그의 분류를
+  덮어쓰지 않는다.
 - `category_source`/`category_confidence`를 기록한다. `author`/`override`/`path`는 `high`.
 - 규칙은 `SKILL.md`를 수정하지 않는다(`rules.md` §2.8).
 

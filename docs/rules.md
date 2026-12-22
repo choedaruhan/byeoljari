@@ -31,7 +31,7 @@ updated: 2026-12-22
 ## 2. 기술 규칙
 
 1. **Rust core.** 검색·랭킹·CLI는 Rust. 호스트별 어댑터는 이 저장소에 두지 않는다.
-   - 호스트 연결은 CLI를 호출하는 얇은 연결로 끝낸다: 한 줄 지시문(`instructions-only`) 또는, 호스트의 기본 카탈로그 동작에 개입할 때만 preflight·fallback을 담당하는 최소 어댑터(`replace`/`parallel`).
+   - 호스트 연결은 CLI를 호출하는 얇은 연결로 끝낸다: 한 줄 지시문(`instructions-only`) 또는, 호스트의 기본 카탈로그 동작을 대체·병행할 때만 preflight·fallback을 담당하는 최소 어댑터(`replace`/`parallel`).
    - TypeScript 런타임을 새로 만들지 않는다.
 2. **의존성 최소화.** 새 런타임 의존성은 결정 로그에 이유를 남기고 추가한다. 현재 `serde`, `serde_json`만.
 3. **테스트.** `cargo test`는 항상 green. 동작 변경은 테스트를 동반한다.
